@@ -1,0 +1,1211 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulatore Prezzi Farmasi (Web)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    .shadow-soft { box-shadow: 0 10px 30px rgba(2, 6, 23, .12); }
+    .ring-focus:focus { outline: none; box-shadow: 0 0 0 4px rgba(245, 158, 11, .35); }
+    .mono { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+  <header class="bg-slate-900 text-white">
+    <div class="mx-auto max-w-6xl px-4 py-6">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div class="min-w-0">
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Simulatore Prezzi Farmasi Rapidi</h1>
+          <div class="mt-2 flex flex-wrap gap-2 text-xs text-slate-200">
+            <span id="badgeDiscount" class="inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1">Sconto: -15,00%</span>
+            <span id="badgeImport" class="inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1">Nessun CSV importato</span>
+          </div>
+        </div>
+        <div class="flex flex-col gap-2 sm:items-end">
+          <div class="flex flex-wrap gap-2">
+            <button id="btnSettings" class="rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/15 transition">Sconto %</button>
+            <button id="btnExport" title="Il file verrà salvato nella cartella Download" class="rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/15 transition">Esporta CSV</button>
+            <label class="rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/15 transition cursor-pointer">
+              Importa CSV
+              <input id="fileImport" type="file" accept=".csv,text/csv" class="hidden" />
+            </label>
+            <button id="btnReset" class="rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-amber-300 transition">Ripristina Demo</button>
+          </div>
+          <p class="text-xs text-slate-300">Dati e impostazioni salvati localmente nel browser.</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-8">
+    <section class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      <!-- App card -->
+      <div class="lg:col-span-2">
+        <div class="rounded-2xl bg-white shadow-soft border border-slate-200 overflow-hidden">
+          <div class="bg-slate-800 text-white px-5 py-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-bold tracking-tight">🔎 Cerca prezzo</h2>
+                <p class="text-slate-200 text-sm">Seleziona il prodotto (menu a tendina) o cerca per testo/codice.</p>
+              </div>
+              <span id="badgeCount" class="text-xs px-2.5 py-1 rounded-full bg-white/10">20 prodotti</span>
+            </div>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <div>
+              <label for="productSearch" class="block text-sm font-semibold text-slate-700">CERCA PRODOTTO</label>
+              <div class="mt-2">
+                <input id="productSearch" class="w-full rounded-xl border border-slate-300 bg-amber-300/90 px-4 py-3 font-semibold text-slate-900 placeholder-slate-700 ring-focus" placeholder="Inizia a digitare nome o codice…" autocomplete="off" list="productsList" />
+                <datalist id="productsList"></datalist>
+                <p class="mt-2 text-xs text-slate-500">Suggerimento: digita <span class="font-mono">10001</span> oppure <span class="font-semibold">Rossetto</span>.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3">
+              <div class="grid grid-cols-5 items-center gap-3">
+                <div class="col-span-2 text-sm font-semibold bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-right">Codice</div>
+                <div id="outCode" class="col-span-3 text-center mono bg-white border border-slate-200 rounded-xl px-3 py-2">-</div>
+              </div>
+              <div class="grid grid-cols-5 items-center gap-3">
+                <div class="col-span-2 text-sm font-semibold bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-right">Prezzo Catalogo</div>
+                <div id="outPublic" class="col-span-3 text-center mono bg-white border border-slate-200 rounded-xl px-3 py-2">0,00 €</div>
+              </div>
+              <div class="grid grid-cols-5 items-center gap-3">
+                <div id="labelDiscountOut" class="col-span-2 text-sm font-semibold bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-right">Prezzo TUO (Lov)</div>
+                <div id="outDiscount" class="col-span-3 text-center mono bg-emerald-50 border-2 border-emerald-200 rounded-xl px-3 py-2 text-emerald-800 font-bold text-lg">0,00 €</div>
+              </div>
+            </div>
+
+
+
+            <div class="flex flex-wrap gap-2">
+              <button id="btnClear" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 transition">Pulisci</button>
+              <button id="btnCopy" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 transition">Copia risultati</button>
+              <span id="toast" class="ml-auto text-sm text-slate-600"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Listino / tools -->
+      <div class="lg:col-span-3">
+        <div class="rounded-2xl bg-white shadow-soft border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-lg font-bold tracking-tight">LISTINO DATI</h2>
+                <span id="badgeSelected" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">0 selezionati</span>
+              </div>
+              <p class="text-sm text-slate-600">Modifica rapidamente i prezzi, applica lo sconto e crea un listino selezionato da esportare in PDF.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+              <div class="flex flex-col items-end">
+                <input id="tableFilter" class="w-full sm:w-72 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm ring-focus" placeholder="Filtra (nome o codice)…" />
+                <span class="hidden sm:block text-[10px] text-slate-400 mt-1">I file esportati finiscono nella cartella <b>Download</b></span>
+              </div>
+              <div class="flex gap-2">
+                <button id="btnAdd" class="rounded-xl bg-slate-900 text-white px-4 py-2 text-sm font-semibold hover:bg-slate-800 transition">+ Aggiungi</button>
+                <button id="btnExportPdf" title="Il file verrà salvato nella cartella Download" class="rounded-xl bg-emerald-600 text-white px-4 py-2 text-sm font-semibold hover:bg-emerald-500 transition">Esporta PDF</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-auto">
+            <table class="min-w-full text-xs sm:text-sm">
+              <thead class="sticky top-0 bg-slate-100 border-b border-slate-200">
+                <tr class="text-left">
+                  <th class="px-1 py-2 font-semibold w-6">
+                    <input id="chkAll" type="checkbox" class="h-4 w-4 align-middle" title="Seleziona tutti i prodotti filtrati" />
+                  </th>
+                  <th class="px-1 py-2 font-semibold">Nome Prodotto</th>
+                  <th class="px-1 py-2 font-semibold">Codice</th>
+                  <th class="px-1 py-2 font-semibold">Prezzo Catalogo</th>
+                  <th id="thDiscount" class="px-1 py-2 font-semibold">Prezzo TUO (Lov)</th>
+                  <th class="px-1 py-2 font-semibold text-right">Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="px-5 py-4 border-t border-slate-200 flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between">
+            <div class="text-sm text-slate-600">
+              <span class="font-semibold">Nota:</span> il campo “Prezzo Catalogo” accetta numeri con virgola o punto. Il Prezzo TUO (Lov) viene aggiornato automaticamente in base allo sconto.
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <button id="btnClearSelection" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 transition">Pulisci selezione</button>
+              <button id="btnSortName" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 transition">Ordina Nome</button>
+              <button id="btnSortCode" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 transition">Ordina Codice</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 rounded-2xl bg-white shadow-soft border border-slate-200 p-5">
+          <h3 class="font-bold">Formato CSV supportato</h3>
+          <p class="mt-2 text-sm text-slate-700">Intestazione consigliata:</p>
+          <pre class="mt-2 text-xs bg-slate-900 text-slate-50 rounded-xl p-4 overflow-auto">Nome Prodotto,Codice,Prezzo Catalogo
+Rossetto Velvet Red,10001,12.90</pre>
+          <p class="mt-2 text-sm text-slate-700">In export aggiungiamo anche la colonna <span class="font-mono">Prezzo TUO (Lov)</span> (derivata dallo sconto impostato).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal prodotto -->
+    <div id="modal" class="fixed inset-0 hidden items-center justify-center bg-slate-900/50 p-4">
+      <div class="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-soft overflow-hidden">
+        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+          <h3 id="modalTitle" class="font-bold">Aggiungi prodotto</h3>
+          <button id="modalClose" class="rounded-lg px-2 py-1 hover:bg-white/10">✕</button>
+        </div>
+        <div class="p-5 space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700">Nome Prodotto</label>
+            <input id="mName" class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 ring-focus" placeholder="Es. Crema Notte Repair" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-slate-700">Codice</label>
+              <input id="mCode" class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 ring-focus" placeholder="Es. 10021" />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-slate-700">Prezzo Catalogo (€)</label>
+              <input id="mPublic" class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 ring-focus" placeholder="Es. 12.90" />
+    
+            </div>
+          </div>
+          <div class="flex gap-2 justify-end">
+            <button id="modalCancel" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 transition">Annulla</button>
+            <button id="modalSave" class="rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-amber-300 transition">Salva</button>
+          </div>
+          <p id="modalError" class="text-sm text-rose-600"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal sconto -->
+    <div id="settingsModal" class="fixed inset-0 hidden items-center justify-center bg-slate-900/50 p-4">
+      <div class="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-soft overflow-hidden">
+        <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+          <h3 class="font-bold">Impostazioni sconto grossista</h3>
+          <button id="settingsClose" class="rounded-lg px-2 py-1 hover:bg-white/10">✕</button>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+            Inserisci la <span class="font-semibold">percentuale da defalcare</span> dal <span class="font-semibold">Prezzo Catalogo</span>.
+            <div class="mt-2 font-mono text-xs text-slate-600">Prezzo TUO (Lov) = Prezzo Catalogo × (1 − sconto/100)</div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-700">Sconto (%)</label>
+            <input id="discountPct" class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-2 ring-focus mono" placeholder="Es. 15" />
+            <p class="mt-2 text-xs text-slate-500">Valori ammessi: 0–100. Default: 13,04% (equivalente a Pubblico/1.15).</p>
+          </div>
+
+          <div class="flex gap-2 justify-end">
+            <button id="settingsCancel" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 transition">Annulla</button>
+            <button id="settingsSave" class="rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-amber-300 transition">Applica</button>
+          </div>
+          <p id="settingsError" class="text-sm text-rose-600"></p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="border-t border-slate-200">
+    <div class="mx-auto max-w-6xl px-4 py-6 text-sm text-slate-600 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>© <span id="year"></span> Simulatore Prezzi Farmasi • Web</div>
+      <div class="text-slate-500">Dati salvati localmente nel browser (<span class="font-mono">localStorage</span>).</div>
+    </div>
+  </footer>
+
+  <script>
+    const DEMO_DATA = [
+      { codice: '1001409', nome: 'Matte Liquid Lipstick 01 Perfect Rose', pubblico: 18.00 },
+      { codice: '1001410', nome: 'Matte Liquid Lipstick 02 Au Natural', pubblico: 18.00 },
+      { codice: '1001411', nome: 'Matte Liquid Lipstick 03 Sunset Breeze', pubblico: 18.00 },
+      { codice: '1001412', nome: 'Matte Liquid Lipstick 04 Retro Rose', pubblico: 18.00 },
+      { codice: '1001413', nome: 'Matte Liquid Lipstick 05 Super Star', pubblico: 18.00 },
+      { codice: '1001414', nome: 'Matte Liquid Lipstick 06 Red Love', pubblico: 18.00 },
+      { codice: '1001415', nome: 'Matte Liquid Lipstick 07 Money Maker', pubblico: 18.00 },
+      { codice: '1001416', nome: 'Matte Liquid Lipstick 08 Rose Dream', pubblico: 18.00 },
+      { codice: '1001417', nome: 'Matte Liquid Lipstick 09 Wild Rose', pubblico: 18.00 },
+      { codice: '1001418', nome: 'Matte Liquid Lipstick 10 Nude Essence', pubblico: 18.00 },
+      { codice: '1001419', nome: 'Matte Liquid Lipstick 11 Mauve Pink', pubblico: 18.00 },
+      { codice: '1001422', nome: 'Matte Liquid Lipstick 14 Brave', pubblico: 18.00 },
+      { codice: '1001387', nome: 'Creamy Lipstick 01 Country Rose', pubblico: 11.50 },
+      { codice: '1001388', nome: 'Creamy Lipstick 02 Raisin', pubblico: 11.50 },
+      { codice: '1001389', nome: 'Creamy Lipstick 03 Bittersweet', pubblico: 11.50 },
+      { codice: '1001390', nome: 'Creamy Lipstick 04 Plush Blush', pubblico: 11.50 },
+      { codice: '1001391', nome: 'Creamy Lipstick 05 Rosewood', pubblico: 11.50 },
+      { codice: '1001392', nome: 'Creamy Lipstick 06 Hot Cherry', pubblico: 11.50 },
+      { codice: '1001393', nome: 'Creamy Lipstick 07 Nude Pink', pubblico: 11.50 },
+      { codice: '1001394', nome: 'Creamy Lipstick 08 Spice', pubblico: 11.50 },
+      { codice: '1001395', nome: 'Creamy Lipstick 09 Cheerful', pubblico: 11.50 },
+      { codice: '1001396', nome: 'Creamy Lipstick 10 Iconic Nude', pubblico: 11.50 },
+      { codice: '1001397', nome: 'Creamy Lipstick 11 Birthday Chic', pubblico: 11.50 },
+      { codice: '1001398', nome: 'Creamy Lipstick 12 Paradise Pink', pubblico: 11.50 },
+      { codice: '1001399', nome: 'Creamy Lipstick 13 Ruby', pubblico: 11.50 },
+      { codice: '1001400', nome: 'Creamy Lipstick 14 Scarlet', pubblico: 11.50 },
+      { codice: '1001401', nome: 'Creamy Lipstick 15 Hot Tahiti', pubblico: 11.50 },
+      { codice: '1001402', nome: 'Creamy Lipstick 16 Barely Nude', pubblico: 11.50 },
+      { codice: '1001464', nome: 'Lip Liner Nude Pink', pubblico: 9.50 },
+      { codice: '1001461', nome: 'Lip Liner Cool Mauve', pubblico: 9.50 },
+      { codice: '1001462', nome: 'Lip Liner Deep Red', pubblico: 9.50 },
+      { codice: '1001497', nome: 'Tinted Lip Plumper 01 Fiery', pubblico: 18.50 },
+      { codice: '1001498', nome: 'Tinted Lip Plumper 02 Flirt', pubblico: 18.50 },
+      { codice: '1001499', nome: 'Tinted Lip Plumper 03 Lover', pubblico: 18.50 },
+      { codice: '1001501', nome: 'Tinted Lip Plumper 05 Merry Berry', pubblico: 18.50 },
+      { codice: '1001521', nome: 'Tinted Lip Plumper 00 Glass', pubblico: 18.50 },
+      { codice: '1001405', nome: 'Ultimate Shine Lip Gloss Crystal Sparkle', pubblico: 19.50 },
+      { codice: '1001404', nome: 'Ultimate Shine Lip Gloss Shiny Copper', pubblico: 19.50 },
+      { codice: '1001403', nome: 'Ultimate Shine Lip Gloss Golden Topaz', pubblico: 19.50 },
+      { codice: '1001408', nome: 'Ultimate Shine Lip Gloss Satin Pink', pubblico: 19.50 },
+      { codice: '1001407', nome: 'Ultimate Shine Lip Gloss Lithium Quartz', pubblico: 19.50 },
+      { codice: '1001406', nome: 'Ultimate Shine Lip Gloss Pink Tourmaline', pubblico: 19.50 },
+      { codice: '1001504', nome: 'Full Blast Mascara', pubblico: 30.00 },
+      { codice: '1001503', nome: 'Infinilash Mascara', pubblico: 27.00 },
+      { codice: '1301518', nome: 'Double Lash Extend Mascara', pubblico: 21.00 },
+      { codice: '1000025', nome: 'Ink Liner Black', pubblico: 21.50 },
+      { codice: '1001451', nome: 'Eye Liner Pencil 01 Black', pubblico: 12.00 },
+      { codice: '1001452', nome: 'Eye Liner Pencil 02 Deep Brown', pubblico: 12.00 },
+      { codice: '1001457', nome: 'Eye Liner Pencil 07 Dark Blue', pubblico: 12.00 },
+      { codice: '1001459', nome: 'Eye Liner Pencil 09 Burgundy', pubblico: 12.00 },
+      { codice: '1001460', nome: 'Eye Liner Pencil 10 Glitz Grey', pubblico: 12.00 },
+      { codice: '1001547', nome: 'Palette Oasis Desert Sand', pubblico: 32.00 },
+      { codice: '1001548', nome: 'Palette Oasis Rose Dune', pubblico: 32.00 },
+      { codice: '1001006', nome: 'Precision Eyebrow Pen Soft Brown', pubblico: 13.00 },
+      { codice: '1001007', nome: 'Precision Eyebrow Pen Medium Brown', pubblico: 13.00 },
+      { codice: '1001008', nome: 'Precision Eyebrow Pen Deep Brown', pubblico: 13.00 },
+      { codice: '1000930', nome: 'Brow Setting Wax', pubblico: 26.00 },
+      { codice: '1301292', nome: 'Eyebrow & Lash Capixyl Serum', pubblico: 28.50 },
+      { codice: '1001028', nome: 'Microfilling Brow Pen Blonde', pubblico: 19.00 },
+      { codice: '1001029', nome: 'Microfilling Brow Pen Light Brown', pubblico: 19.00 },
+      { codice: '1001030', nome: 'Microfilling Brow Pen Medium Brown', pubblico: 19.00 },
+      { codice: '1001031', nome: 'Microfilling Brow Pen Deep Brown', pubblico: 19.00 },
+      { codice: '9000942', nome: 'Makeup Blending Sponge', pubblico: 9.50 },
+      { codice: '9000935', nome: 'Blush Powder Brush', pubblico: 15.00 },
+      { codice: '9000934', nome: 'Foundation Brush', pubblico: 15.00 },
+      { codice: '9000933', nome: 'Highlighter Brush', pubblico: 15.00 },
+      { codice: '9000936', nome: 'Concealer Brush', pubblico: 11.00 },
+      { codice: '9000937', nome: 'Cut End Eye-crease Brush', pubblico: 8.00 },
+      { codice: '9000938', nome: 'Shader Brush', pubblico: 8.00 },
+      { codice: '9000939', nome: 'Blending Brush', pubblico: 11.00 },
+      { codice: '9000941', nome: 'Flat Definer Brush', pubblico: 8.00 },
+      { codice: '9000940', nome: 'Eyeliner Brush', pubblico: 8.00 },
+      { codice: '1001517', nome: 'VFX Pro Illuminating Primer', pubblico: 19.50 },
+      { codice: '1001516', nome: 'VFX Pro Blur Primer', pubblico: 19.50 },
+      { codice: '1002024', nome: 'VFX Pro Foundation (Tutti i toni)', pubblico: 29.50 },
+      { codice: '1001375', nome: 'VFX Pro Liquid Concealer (Tutti i toni)', pubblico: 14.50 },
+      { codice: '1001485', nome: 'BB Cream (Tutti i toni)', pubblico: 13.00 },
+      { codice: '1001491', nome: 'CC Cream (Tutti i toni)', pubblico: 14.00 },
+      { codice: '1001346', nome: 'BB Powder (Tutti i toni)', pubblico: 26.00 },
+      { codice: '1001709', nome: 'Stick Contour Wink', pubblico: 20.00 },
+      { codice: '1001710', nome: 'Stick Contour Smize', pubblico: 20.00 },
+      { codice: '1001708', nome: 'Stick Blush Fresh', pubblico: 20.00 },
+      { codice: '1001705', nome: 'Stick Blush Joy', pubblico: 20.00 },
+      { codice: '1001706', nome: 'Stick Blush Play', pubblico: 20.00 },
+      { codice: '1001707', nome: 'Stick Blush Flirt', pubblico: 20.00 },
+      { codice: '1001438', nome: 'Face Sculpting Palette', pubblico: 30.00 },
+      { codice: '1001437', nome: 'Face Palette Peach Bite', pubblico: 30.00 },
+      { codice: '1001439', nome: 'Face Palette 3 in 1', pubblico: 30.00 },
+      { codice: '1001433', nome: 'Powder Blusher 01 Like Candy', pubblico: 16.00 },
+      { codice: '1001434', nome: 'Powder Blusher 02 Goddess Glow', pubblico: 16.00 },
+      { codice: '1001435', nome: 'Powder Blusher 03 Cool Queen', pubblico: 16.00 },
+      { codice: '1001436', nome: 'Powder Blusher 04 Pink Lily', pubblico: 16.00 },
+      { codice: '1001519', nome: 'VFX Pro Fixing Spray', pubblico: 11.00 },
+      { codice: '1201006', nome: 'Sensi-Wipes Makeup Remover', pubblico: 5.00 },
+      { codice: '1107491', nome: 'Hera EDP per donna', pubblico: 33.00 },
+      { codice: '1000490', nome: 'Her Passion EDP per donna', pubblico: 40.00 },
+      { codice: '1107541', nome: 'Bliss EDP per donna', pubblico: 33.00 },
+      { codice: '1107522', nome: 'Baoli EDP per uomo', pubblico: 36.00 },
+      { codice: '1000674', nome: 'Shooter’s Man EDP per uomo', pubblico: 36.00 },
+      { codice: '1000489', nome: 'His Power EDP per uomo', pubblico: 45.00 },
+      { codice: '1001874', nome: 'Masculine Massage Oil', pubblico: 18.00 },
+      { codice: '1001832', nome: 'Masculine Shampoo & Body Wash', pubblico: 10.00 },
+      { codice: '1001830', nome: 'Masculine Hand Wash For Men', pubblico: 10.00 },
+      { codice: '1001835', nome: 'Masculine After Shave Balm', pubblico: 8.00 },
+      { codice: '1001833', nome: 'Masculine Roll On For Men', pubblico: 8.00 },
+      { codice: '1001834', nome: 'Masculine Edp For Men', pubblico: 35.00 },
+      { codice: '1000330', nome: 'Saponetta Olio di Tea Tree', pubblico: 7.00 },
+      { codice: '1000329', nome: 'Saponetta alla Calendula', pubblico: 7.00 },
+      { codice: '1000390', nome: 'Whitening Dentifricio', pubblico: 14.00 },
+      { codice: '1000277', nome: 'Resurface Detergente Viso Esfoliante', pubblico: 29.00 },
+      { codice: '1000278', nome: 'Resurface Tonico Viso Lenitivo', pubblico: 32.00 },
+      { codice: '1000282', nome: 'Resurface Crema Contorno Occhi', pubblico: 29.00 },
+      { codice: '1000280', nome: 'Resurface Crema Viso Giorno SPF 30', pubblico: 50.00 },
+      { codice: '1000279', nome: 'Resurface Siero Rivitalizzante', pubblico: 54.00 },
+      { codice: '1000551', nome: 'Resurface Crema Viso Notte', pubblico: 50.00 },
+      { codice: '1000276', nome: 'Age Reversist Detergente Esfoliante', pubblico: 25.00 },
+      { codice: '1000270', nome: 'Age Reversist Tonico Anti-età', pubblico: 25.00 },
+      { codice: '1000273', nome: 'Age Reversist Crema Contorno Occhi', pubblico: 21.00 },
+      { codice: '1000272', nome: 'Age Reversist Siero Viso Anti-età', pubblico: 46.00 },
+      { codice: '1000271', nome: 'Age Reversist Crema Viso Idratante', pubblico: 29.00 },
+      { codice: '1000269', nome: 'Age Reversist Maschera Viso Notte', pubblico: 46.00 },
+      { codice: '1000275', nome: 'Age Reversist Crema Perfezionatrice', pubblico: 43.00 },
+      { codice: '1000295', nome: 'Lumi Radiance Tonico Viso', pubblico: 14.00 },
+      { codice: '1000300', nome: 'Lumi Radiance Gel Detergente', pubblico: 14.00 },
+      { codice: '1000299', nome: 'Lumi Radiance Crema Contorno Occhi', pubblico: 14.00 },
+      { codice: '1000298', nome: 'Lumi Radiance Siero Viso Illuminante', pubblico: 29.00 },
+      { codice: '1000297', nome: 'Lumi Radiance Crema Viso Illuminante', pubblico: 25.00 },
+      { codice: '1000284', nome: 'Calendula Tonico Viso', pubblico: 11.00 },
+      { codice: '1000283', nome: 'Calendula Detergente Viso', pubblico: 11.00 },
+      { codice: '1000287', nome: 'Calendula Olio Viso', pubblico: 25.00 },
+      { codice: '1000286', nome: 'Calendula Balsamo Viso in Crema', pubblico: 18.00 },
+      { codice: '1000285', nome: 'Calendula Crema Viso', pubblico: 14.00 },
+      { codice: '1000265', nome: 'Aqua Gel Viso Detergente', pubblico: 14.00 },
+      { codice: '1000268', nome: 'Aqua Crema Contorno Occhi', pubblico: 14.00 },
+      { codice: '1000266', nome: 'Aqua Gocce Idratanti Stimolanti', pubblico: 29.00 },
+      { codice: '1000267', nome: 'Aqua Crema Viso Idratante', pubblico: 32.00 },
+      { codice: '1000289', nome: 'Tea Tree Tonico Viso', pubblico: 11.00 },
+      { codice: '1000288', nome: 'Tea Tree Detergente Viso', pubblico: 11.00 },
+      { codice: '1000290', nome: 'Tea Tree Crema Viso', pubblico: 14.00 },
+      { codice: '1000292', nome: 'Tea Tree Siero Viso', pubblico: 14.00 },
+      { codice: '1000291', nome: 'Tea Tree Balsamo Viso in Crema', pubblico: 18.00 },
+      { codice: '1000991', nome: 'Absolute Super Elixir', pubblico: 54.00 },
+      { codice: '1000311', nome: 'Reviving Olio all’Aglio', pubblico: 21.00 },
+      { codice: '1000310', nome: 'Reviving Maschera Capillare', pubblico: 18.00 },
+      { codice: '1000309', nome: 'Reviving Shampoo', pubblico: 14.00 },
+      { codice: '1000885', nome: 'Intensive Repair Shampoo', pubblico: 14.00 },
+      { codice: '1000886', nome: 'Intensive Repair Maschera', pubblico: 18.00 },
+      { codice: '1000887', nome: 'Intensive Repair Balsamo Leave-in', pubblico: 21.00 },
+      { codice: '9000685', nome: 'Styling Spray Nutritivo', pubblico: 16.00 },
+      { codice: '9000462', nome: 'Styling Shampoo Secco', pubblico: 18.00 },
+      { codice: '9000686', nome: 'Styling Mousse Termico', pubblico: 16.00 },
+      { codice: '1000305', nome: 'Gel Massaggio Paprika e Peperoncino', pubblico: 11.00 },
+      { codice: '1000304', nome: 'Gel Massaggio Ippocastano', pubblico: 11.00 },
+      { codice: '1001627', nome: 'Nutrishake Cioccolato', pubblico: 49.90 },
+      { codice: '1001885', nome: 'Nutrishake Vaniglia', pubblico: 49.90 },
+      { codice: '1001886', nome: 'Nutrishake Banana', pubblico: 49.90 },
+      { codice: '1001626', nome: 'Nutrishake Fragola', pubblico: 49.90 },
+      { codice: '9000689', nome: 'Lily Shaker', pubblico: 10.50 },
+      { codice: '1002122', nome: 'Beauty Collagen Shot', pubblico: 55.00 },
+      { codice: '1002126', nome: 'Beauty Booster Collagen Cioccolato', pubblico: 55.00 },
+      { codice: '1002125', nome: 'Beauty Collagen Compresse', pubblico: 25.00 },
+      { codice: '1002129', nome: 'Vitamina D3 Spray', pubblico: 30.00 },
+      { codice: '1002128', nome: 'Vitamina B12 Spray', pubblico: 25.00 },
+      { codice: '1002130', nome: 'Vitamin C Plus Effervescente', pubblico: 25.00 },
+      { codice: '1002118', nome: 'Sambucus Nigra Vit C & Zinco', pubblico: 20.00 },
+      { codice: '1002123', nome: 'Aloe Glow Mango', pubblico: 30.00 },
+      { codice: '1002124', nome: 'Turmeric Curcuma', pubblico: 25.00 },
+      { codice: '1002121', nome: 'Calcium & Magnesium & Collagen', pubblico: 20.00 },
+      { codice: '1002120', nome: 'Hydro Drops', pubblico: 25.00 },
+      { codice: '1002127', nome: 'Omega-3 Fish Oil', pubblico: 40.00 },
+      { codice: '1002117', nome: 'Spirulina', pubblico: 30.00 },
+      { codice: '1002119', nome: 'L-Carnitine Shot', pubblico: 35.00 },
+      { codice: '9000851', nome: 'Caffè Miscela di Fibra', pubblico: 22.00 },
+      { codice: '9000850', nome: 'Caffè Miscela di Cicoria', pubblico: 22.00 },
+      { codice: '9000852', nome: 'Caffè Cicoria e Collagene', pubblico: 30.00 },
+      { codice: '1000809', nome: 'Serenity Tè Nero', pubblico: 20.00 },
+      { codice: '1000763', nome: 'Serenity Tè Limone', pubblico: 20.00 },
+      { codice: '1000762', nome: 'Serenity Tè Pesca', pubblico: 20.00 },
+      { codice: '1000764', nome: 'Serenity Tè Lampone', pubblico: 20.00 },
+    ];
+
+    const STORAGE_KEY = 'simulatore_prezzi_farmasi_v1';
+    const SETTINGS_KEY = 'simulatore_prezzi_farmasi_settings_v1';
+    const META_KEY = 'simulatore_prezzi_farmasi_importmeta_v1';
+
+    const els = {
+      year: document.getElementById('year'),
+      badgeCount: document.getElementById('badgeCount'),
+      badgeSelected: document.getElementById('badgeSelected'),
+      badgeDiscount: document.getElementById('badgeDiscount'),
+      badgeImport: document.getElementById('badgeImport'),
+      labelDiscountOut: document.getElementById('labelDiscountOut'),
+      thDiscount: document.getElementById('thDiscount'),
+
+      productSearch: document.getElementById('productSearch'),
+      productsList: document.getElementById('productsList'),
+      outCode: document.getElementById('outCode'),
+      outPublic: document.getElementById('outPublic'),
+      outDiscount: document.getElementById('outDiscount'),
+
+      toast: document.getElementById('toast'),
+      tbody: document.getElementById('tbody'),
+      tableFilter: document.getElementById('tableFilter'),
+
+      btnAdd: document.getElementById('btnAdd'),
+      btnClear: document.getElementById('btnClear'),
+      btnCopy: document.getElementById('btnCopy'),
+      btnExport: document.getElementById('btnExport'),
+      btnExportPdf: document.getElementById('btnExportPdf'),
+      btnReset: document.getElementById('btnReset'),
+      btnSettings: document.getElementById('btnSettings'),
+      btnClearSelection: document.getElementById('btnClearSelection'),
+
+      fileImport: document.getElementById('fileImport'),
+      btnSortName: document.getElementById('btnSortName'),
+      btnSortCode: document.getElementById('btnSortCode'),
+      chkAll: document.getElementById('chkAll'),
+
+      modal: document.getElementById('modal'),
+      modalTitle: document.getElementById('modalTitle'),
+      modalClose: document.getElementById('modalClose'),
+      modalCancel: document.getElementById('modalCancel'),
+      modalSave: document.getElementById('modalSave'),
+      modalError: document.getElementById('modalError'),
+      mName: document.getElementById('mName'),
+      mCode: document.getElementById('mCode'),
+      mPublic: document.getElementById('mPublic'),
+
+      settingsModal: document.getElementById('settingsModal'),
+      settingsClose: document.getElementById('settingsClose'),
+      settingsCancel: document.getElementById('settingsCancel'),
+      settingsSave: document.getElementById('settingsSave'),
+      settingsError: document.getElementById('settingsError'),
+      discountPct: document.getElementById('discountPct'),
+    };
+
+    const fmtEUR = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+    const fmtPct = new Intl.NumberFormat('it-IT', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function round2(n) {
+      return Math.round((n + Number.EPSILON) * 100) / 100;
+    }
+
+    function normalizeStr(s) {
+      return String(s ?? '').trim().toLowerCase();
+    }
+
+    function parseNumberLoose(input) {
+      if (input == null) return NaN;
+      const s = String(input).trim();
+      if (!s) return NaN;
+      const cleaned = s
+        .replace(/€/g, '')
+        .replace(/%/g, '')
+        .replace(/\s+/g, '')
+        .replace(/\.(?=\d{3}(?:\D|$))/g, '')
+        .replace(',', '.');
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function parsePrice(input) {
+      return parseNumberLoose(input);
+    }
+
+    function showToast(msg, type = 'info') {
+      els.toast.textContent = msg;
+      els.toast.className = 'ml-auto text-sm font-medium ' + (type === 'error' ? 'text-rose-600' : type === 'ok' ? 'text-emerald-700' : 'text-slate-600');
+      clearTimeout(showToast._t);
+      // Il messaggio scompare dopo 4 secondi invece di 2 per dare tempo di leggere
+      showToast._t = setTimeout(() => {
+        els.toast.textContent = '';
+      }, 4000);
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleString('it-IT', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEMO_DATA);
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return structuredClone(DEMO_DATA);
+        return parsed
+          .map(r => ({
+            nome: String(r.nome ?? r['Nome Prodotto'] ?? '').trim(),
+            codice: String(r.codice ?? r['Codice'] ?? '').trim(),
+            pubblico: Number(r.pubblico ?? r['Prezzo Pubblico'])
+          }))
+          .filter(r => r.nome && r.codice && Number.isFinite(r.pubblico));
+      } catch {
+        return structuredClone(DEMO_DATA);
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.rows));
+      refreshBadges();
+    }
+
+    function loadSettings() {
+      // Default set to 15%
+      const defaultPct = 15;
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (!raw) return { discountPct: defaultPct };
+        const parsed = JSON.parse(raw);
+        const pct = Number(parsed?.discountPct);
+        if (!Number.isFinite(pct)) return { discountPct: defaultPct };
+        return { discountPct: pct };
+      } catch {
+        return { discountPct: defaultPct };
+      }
+    }
+
+    function saveSettings() {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+      refreshBadges();
+    }
+
+    function loadImportMeta() {
+      try {
+        const raw = localStorage.getItem(META_KEY);
+        if (!raw) return { fileName: '', importedAt: '' };
+        const parsed = JSON.parse(raw);
+        return {
+          fileName: String(parsed?.fileName ?? ''),
+          importedAt: String(parsed?.importedAt ?? '')
+        };
+      } catch {
+        return { fileName: '', importedAt: '' };
+      }
+    }
+
+    function saveImportMeta() {
+      localStorage.setItem(META_KEY, JSON.stringify(state.importMeta));
+      refreshBadges();
+    }
+
+    const state = {
+      rows: loadData(),
+      sort: { key: null, dir: 1 },
+      editingId: null,
+      filter: '',
+      selected: new Set(),
+      settings: loadSettings(),
+      importMeta: loadImportMeta(),
+    };
+
+    function calcDiscounted(pubblico) {
+      const pct = Number(state.settings.discountPct) || 0;
+      const discounted = pubblico * (1 - pct / 100);
+      return round2(discounted);
+    }
+
+    function refreshBadges() {
+      els.badgeCount.textContent = `${state.rows.length} prodotti`;
+      els.badgeSelected.textContent = `${state.selected.size} selezionati`;
+
+      const pct = Number(state.settings.discountPct) || 0;
+      els.badgeDiscount.textContent = `Sconto: -${(pct).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+      els.labelDiscountOut.textContent = `Prezzo TUO (Lov) (-${(pct).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)`;
+      els.thDiscount.textContent = `Prezzo TUO (Lov) (-${(pct).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)`;
+
+      const { fileName, importedAt } = state.importMeta;
+      if (fileName && importedAt) {
+        els.badgeImport.textContent = `CSV: ${fileName} • ${formatDateTime(importedAt)}`;
+      } else if (fileName) {
+        els.badgeImport.textContent = `CSV: ${fileName}`;
+      } else {
+        els.badgeImport.textContent = 'Nessun CSV importato';
+      }
+    }
+
+    function buildDatalist() {
+      const dl = els.productsList;
+      dl.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      const seen = new Set();
+      state.rows.forEach(r => {
+        const a = `${r.nome}`;
+        const b = `${r.codice} — ${r.nome}`;
+        [a, b, r.codice].forEach(v => {
+          const key = normalizeStr(v);
+          if (!key || seen.has(key)) return;
+          seen.add(key);
+          const opt = document.createElement('option');
+          opt.value = v;
+          frag.appendChild(opt);
+        });
+      });
+      dl.appendChild(frag);
+    }
+
+    function findBySearchValue(value) {
+      const v = normalizeStr(value);
+      if (!v) return null;
+      const exactCode = state.rows.find(r => normalizeStr(r.codice) === v);
+      if (exactCode) return exactCode;
+      const codePrefix = v.split('—')[0]?.trim();
+      if (codePrefix) {
+        const byPrefix = state.rows.find(r => normalizeStr(r.codice) === codePrefix);
+        if (byPrefix) return byPrefix;
+      }
+      const exactName = state.rows.find(r => normalizeStr(r.nome) === v);
+      if (exactName) return exactName;
+      const contains = state.rows.find(r => normalizeStr(r.nome).includes(v) || normalizeStr(r.codice).includes(v));
+      return contains ?? null;
+    }
+
+    function renderLookup(value) {
+      const r = findBySearchValue(value);
+      if (!r) {
+        els.outCode.textContent = '-';
+        els.outPublic.textContent = fmtEUR.format(0);
+        els.outDiscount.textContent = fmtEUR.format(0);
+        return;
+      }
+      els.outCode.textContent = r.codice;
+      els.outPublic.textContent = fmtEUR.format(r.pubblico);
+      els.outDiscount.textContent = fmtEUR.format(calcDiscounted(r.pubblico));
+    }
+
+    function applySortIfNeeded(rows) {
+      const { key, dir } = state.sort;
+      if (!key) return rows;
+      const sorted = [...rows].sort((a, b) => {
+        const av = a[key];
+        const bv = b[key];
+        if (key === 'pubblico') return (av - bv) * dir;
+        return String(av).localeCompare(String(bv), 'it', { numeric: true, sensitivity: 'base' }) * dir;
+      });
+      return sorted;
+    }
+
+    function filteredRows() {
+      const q = normalizeStr(state.filter);
+      let rows = state.rows;
+      if (q) {
+        rows = rows.filter(r => normalizeStr(r.nome).includes(q) || normalizeStr(r.codice).includes(q));
+      }
+      return applySortIfNeeded(rows);
+    }
+
+    function syncSelectAllCheckbox(rows = null) {
+      const vis = rows ?? filteredRows();
+      if (!vis.length) {
+        els.chkAll.checked = false;
+        els.chkAll.indeterminate = false;
+        return;
+      }
+      const selectedCount = vis.reduce((acc, r) => acc + (state.selected.has(r.codice) ? 1 : 0), 0);
+      els.chkAll.checked = selectedCount === vis.length;
+      els.chkAll.indeterminate = selectedCount > 0 && selectedCount < vis.length;
+    }
+
+    function renderTable() {
+      const rows = filteredRows();
+      els.tbody.innerHTML = '';
+      const frag = document.createDocumentFragment();
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+
+        const discounted = calcDiscounted(r.pubblico);
+        const checked = state.selected.has(r.codice);
+
+        tr.innerHTML = `
+          <td class="px-1 py-2">
+            <input data-action="select" data-code="${escapeAttr(r.codice)}" type="checkbox" class="h-4 w-4 align-middle" ${checked ? 'checked' : ''} />
+          </td>
+          <td class="px-1 py-2">
+            <div class="font-semibold text-slate-900 leading-tight">${escapeHtml(r.nome)}</div>
+          </td>
+          <td class="px-1 py-2 mono">${escapeHtml(r.codice)}</td>
+          <td class="px-1 py-2">
+            <input data-action="editPublic" data-code="${escapeAttr(r.codice)}" class="w-20 sm:w-28 rounded-lg border border-slate-300 bg-white px-1 py-1 mono ring-focus" value="${formatPlain(r.pubblico)}" />
+          </td>
+          <td class="px-1 py-2 mono ${discounted > 0 ? 'text-emerald-800' : ''}">${fmtEUR.format(discounted)}</td>
+          <td class="px-1 py-2 text-right whitespace-nowrap">
+            <button data-action="use" data-code="${escapeAttr(r.codice)}" class="rounded bg-slate-100 px-2 py-1 text-[10px] font-bold hover:bg-slate-200">USA</button>
+            <button data-action="edit" data-code="${escapeAttr(r.codice)}" class="rounded bg-slate-100 px-2 py-1 text-[10px] font-bold hover:bg-slate-200 ml-1">EDT</button>
+            <button data-action="del" data-code="${escapeAttr(r.codice)}" class="rounded bg-rose-100 text-rose-700 px-2 py-1 text-[10px] font-bold hover:bg-rose-200 ml-1">X</button>
+          </td>
+        `;
+
+        frag.appendChild(tr);
+      });
+
+      els.tbody.appendChild(frag);
+      buildDatalist();
+      refreshBadges();
+      syncSelectAllCheckbox(rows);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+    function escapeAttr(str) { return escapeHtml(str); }
+
+    function formatPlain(n) {
+      return String(round2(Number(n))).replace(/\.0+$/, '').replace(/(\.\d)0$/, '$1');
+    }
+
+    function openModal(mode, row = null) {
+      els.modalError.textContent = '';
+      els.modal.classList.remove('hidden');
+      els.modal.classList.add('flex');
+      if (mode === 'add') {
+        state.editingId = null;
+        els.modalTitle.textContent = 'Aggiungi prodotto';
+        els.mName.value = '';
+        els.mCode.value = '';
+        els.mPublic.value = '';
+        setTimeout(() => els.mName.focus(), 0);
+      } else {
+        state.editingId = row.codice;
+        els.modalTitle.textContent = 'Modifica prodotto';
+        els.mName.value = row.nome;
+        els.mCode.value = row.codice;
+        els.mPublic.value = formatPlain(row.pubblico);
+        setTimeout(() => els.mName.focus(), 0);
+      }
+    }
+
+    function closeModal() {
+      els.modal.classList.add('hidden');
+      els.modal.classList.remove('flex');
+      state.editingId = null;
+    }
+
+    function setModalError(msg) {
+      els.modalError.textContent = msg;
+    }
+
+    function upsertFromModal() {
+      const nome = String(els.mName.value ?? '').trim();
+      const codice = String(els.mCode.value ?? '').trim();
+      const pubblico = parsePrice(els.mPublic.value);
+
+      if (!nome) return setModalError('Inserisci il nome prodotto.');
+      if (!codice) return setModalError('Inserisci il codice.');
+      if (!Number.isFinite(pubblico) || pubblico < 0) return setModalError('Prezzo pubblico non valido.');
+
+      const codeNorm = normalizeStr(codice);
+      const existsOther = state.rows.find(r => normalizeStr(r.codice) === codeNorm && r.codice !== state.editingId);
+      if (existsOther) return setModalError('Codice già presente nel listino.');
+
+      if (state.editingId) {
+        const idx = state.rows.findIndex(r => r.codice === state.editingId);
+        if (idx >= 0) {
+          // If code changes, migrate selection
+          if (state.rows[idx].codice !== codice && state.selected.has(state.rows[idx].codice)) {
+            state.selected.delete(state.rows[idx].codice);
+            state.selected.add(codice);
+          }
+          state.rows[idx] = { nome, codice, pubblico: round2(pubblico) };
+        }
+      } else {
+        state.rows.push({ nome, codice, pubblico: round2(pubblico) });
+      }
+
+      saveData();
+      renderTable();
+      renderLookup(els.productSearch.value);
+      closeModal();
+      showToast('Salvato.', 'ok');
+    }
+
+    function openSettings() {
+      els.settingsError.textContent = '';
+      els.discountPct.value = String(state.settings.discountPct).replace('.', ',');
+      els.settingsModal.classList.remove('hidden');
+      els.settingsModal.classList.add('flex');
+      setTimeout(() => els.discountPct.focus(), 0);
+    }
+
+    function closeSettings() {
+      els.settingsModal.classList.add('hidden');
+      els.settingsModal.classList.remove('flex');
+    }
+
+    function applySettings() {
+      const pct = parseNumberLoose(els.discountPct.value);
+      if (!Number.isFinite(pct)) {
+        els.settingsError.textContent = 'Inserisci una percentuale valida.';
+        return;
+      }
+      if (pct < 0 || pct > 100) {
+        els.settingsError.textContent = 'Lo sconto deve essere compreso tra 0 e 100.';
+        return;
+      }
+      state.settings.discountPct = round2(pct);
+      saveSettings();
+      renderTable();
+      renderLookup(els.productSearch.value);
+      closeSettings();
+      showToast('Sconto aggiornato.', 'ok');
+    }
+
+    function toCSV(rows) {
+      const header = ['Nome Prodotto', 'Codice', 'Prezzo Pubblico', 'Prezzo Scontato (Grossista)', 'Sconto (%)'];
+      const lines = [header.join(',')];
+      rows.forEach(r => {
+        const discounted = calcDiscounted(r.pubblico);
+        lines.push([
+          csvEscape(r.nome),
+          csvEscape(r.codice),
+          csvEscape(formatPlain(r.pubblico)),
+          csvEscape(formatPlain(discounted)),
+          csvEscape(formatPlain(state.settings.discountPct))
+        ].join(','));
+      });
+      return lines.join('\n');
+    }
+
+    function csvEscape(value) {
+      const s = String(value ?? '');
+      if (/[\n\r,\"]/g.test(s)) return '"' + s.replaceAll('"', '""') + '"';
+      return s;
+    }
+
+    function download(filename, text, mime = 'text/plain;charset=utf-8') {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let i = 0, field = '', row = [], inQuotes = false;
+      const pushField = () => { row.push(field); field = ''; };
+      const pushRow = () => {
+        if (row.length === 1 && row[0] === '') { row = []; return; }
+        rows.push(row);
+        row = [];
+      };
+
+      while (i < text.length) {
+        const c = text[i];
+        if (inQuotes) {
+          if (c === '"') {
+            const next = text[i + 1];
+            if (next === '"') { field += '"'; i += 2; continue; }
+            inQuotes = false; i++; continue;
+          }
+          field += c; i++; continue;
+        } else {
+          if (c === '"') { inQuotes = true; i++; continue; }
+          if (c === ',') { pushField(); i++; continue; }
+          if (c === '\n') { pushField(); pushRow(); i++; continue; }
+          if (c === '\r') { i++; continue; }
+          field += c; i++; continue;
+        }
+      }
+      pushField();
+      pushRow();
+      return rows;
+    }
+
+    function importCSVText(text, meta = null) {
+      const grid = parseCSV(text.trim());
+      if (!grid.length) throw new Error('CSV vuoto.');
+
+      const header = grid[0].map(h => normalizeStr(h));
+      const idxName = header.findIndex(h => h === 'nome prodotto' || h === 'nome' || h === 'prodotto');
+      const idxCode = header.findIndex(h => h === 'codice' || h === 'sku');
+      const idxPublic = header.findIndex(h => h === 'prezzo pubblico' || h === 'prezzo' || h === 'prezzo catalogo');
+
+      if (idxName < 0 || idxCode < 0 || idxPublic < 0) {
+        throw new Error('Header non riconosciuto. Servono colonne: Nome Prodotto, Codice, Prezzo Pubblico.');
+      }
+
+      const newRows = [];
+      for (let r = 1; r < grid.length; r++) {
+        const line = grid[r];
+        const nome = String(line[idxName] ?? '').trim();
+        const codice = String(line[idxCode] ?? '').trim();
+        const pubblico = parsePrice(line[idxPublic]);
+        if (!nome || !codice || !Number.isFinite(pubblico)) continue;
+        newRows.push({ nome, codice, pubblico: round2(pubblico) });
+      }
+
+      if (!newRows.length) throw new Error('Nessuna riga valida trovata nel CSV.');
+
+      const byCode = new Map();
+      newRows.forEach(r => byCode.set(normalizeStr(r.codice), r));
+      state.rows = [...byCode.values()];
+
+      // Clear selection if codes changed drastically (safe default)
+      state.selected.clear();
+
+      saveData();
+      renderTable();
+      showToast(`Importati ${state.rows.length} prodotti.`, 'ok');
+
+      if (meta?.fileName) {
+        state.importMeta = { fileName: meta.fileName, importedAt: meta.importedAt || new Date().toISOString() };
+        saveImportMeta();
+      }
+
+      renderLookup(els.productSearch.value);
+    }
+
+    function exportSelectedPDF() {
+      const selectedRows = state.rows.filter(r => state.selected.has(r.codice));
+      if (!selectedRows.length) {
+        showToast('Seleziona almeno un prodotto per esportare il PDF.', 'error');
+        return;
+      }
+
+      if (!window.jspdf?.jsPDF) {
+        showToast('Libreria PDF non disponibile (jsPDF).', 'error');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+
+      const marginX = 14;
+      let y = 14;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.text('LISTINO GROSSISTA (Selezionati)', marginX, y);
+      y += 7;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+
+      const pct = Number(state.settings.discountPct) || 0;
+      const line1 = `Sconto applicato: -${pct.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+      const line2 = state.importMeta?.fileName
+        ? `Fonte CSV: ${state.importMeta.fileName}${state.importMeta.importedAt ? ' • ' + formatDateTime(state.importMeta.importedAt) : ''}`
+        : 'Fonte CSV: (non disponibile)';
+      const line3 = `Generato il: ${new Date().toLocaleString('it-IT', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+
+      doc.text(line1, marginX, y); y += 5;
+      doc.text(line2, marginX, y); y += 5;
+      doc.text(line3, marginX, y); y += 3;
+
+      const body = selectedRows.map(r => [
+        r.nome,
+        r.codice,
+        fmtEUR.format(r.pubblico),
+        fmtEUR.format(calcDiscounted(r.pubblico)),
+      ]);
+
+      doc.autoTable({
+        startY: y + 4,
+        head: [['Nome Prodotto', 'Codice', 'Prezzo Pubblico', 'Prezzo Scontato']],
+        body,
+        styles: { font: 'helvetica', fontSize: 9, cellPadding: 2 },
+        headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+        columnStyles: {
+          0: { cellWidth: 85 },
+          1: { cellWidth: 25 },
+          2: { halign: 'right', cellWidth: 35 },
+          3: { halign: 'right', cellWidth: 35 },
+        },
+        didDrawPage: (data) => {
+          doc.setFontSize(9);
+          doc.setTextColor(100);
+          const pageCount = doc.internal.getNumberOfPages();
+          doc.text(`Pagina ${data.pageNumber} / ${pageCount}`, 210 - marginX, 297 - 10, { align: 'right' });
+        }
+      });
+
+      const safeName = (state.importMeta?.fileName || 'listino').replace(/\.[^/.]+$/, '').replace(/[^a-z0-9_-]+/gi, '_');
+      const filename = `Listino_Grossista_${safeName}.pdf`;
+      doc.save(filename);
+      showToast('PDF scaricato! Controlla la cartella Download.', 'ok');
+    }
+
+    function init() {
+      els.year.textContent = new Date().getFullYear();
+      refreshBadges();
+      renderTable();
+      buildDatalist();
+      renderLookup('');
+
+      els.productSearch.addEventListener('input', (e) => {
+        renderLookup(e.target.value);
+      });
+
+      els.btnClear.addEventListener('click', () => {
+        els.productSearch.value = '';
+        renderLookup('');
+        els.productSearch.focus();
+      });
+
+      els.btnCopy.addEventListener('click', async () => {
+        const r = findBySearchValue(els.productSearch.value);
+        if (!r) return showToast('Seleziona un prodotto prima.', 'error');
+        const pct = Number(state.settings.discountPct) || 0;
+        const txt = [
+          `Prodotto: ${r.nome}`,
+          `Codice: ${r.codice}`,
+          `Prezzo Catalogo: ${fmtEUR.format(r.pubblico)}`,
+          `Sconto: -${pct.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
+          `Prezzo Scontato (Grossista): ${fmtEUR.format(calcDiscounted(r.pubblico))}`
+        ].join('\n');
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast('Copiato negli appunti.', 'ok');
+        } catch {
+          showToast('Copia non disponibile in questo browser.', 'error');
+        }
+      });
+
+      els.tableFilter.addEventListener('input', (e) => {
+        state.filter = e.target.value;
+        renderTable();
+      });
+
+      els.chkAll.addEventListener('change', (e) => {
+        const vis = filteredRows();
+        if (e.target.checked) {
+          vis.forEach(r => state.selected.add(r.codice));
+        } else {
+          vis.forEach(r => state.selected.delete(r.codice));
+        }
+        refreshBadges();
+        renderTable();
+      });
+
+      els.btnClearSelection.addEventListener('click', () => {
+        state.selected.clear();
+        refreshBadges();
+        renderTable();
+        showToast('Selezione pulita.', 'ok');
+      });
+
+      els.tbody.addEventListener('change', (e) => {
+        const target = e.target;
+        if (!(target instanceof HTMLInputElement)) return;
+        if (target.dataset.action !== 'select') return;
+        const code = target.dataset.code;
+        if (!code) return;
+        if (target.checked) state.selected.add(code);
+        else state.selected.delete(code);
+        refreshBadges();
+        syncSelectAllCheckbox();
+      });
+
+      els.tbody.addEventListener('input', (e) => {
+        const target = e.target;
+        if (!(target instanceof HTMLInputElement)) return;
+        if (target.dataset.action !== 'editPublic') return;
+        const code = target.dataset.code;
+        const n = parsePrice(target.value);
+        const row = state.rows.find(r => r.codice === code);
+        if (!row) return;
+        if (!Number.isFinite(n)) {
+          target.classList.add('border-rose-400');
+          return;
+        }
+        target.classList.remove('border-rose-400');
+        row.pubblico = round2(n);
+        saveData();
+        renderTable();
+        renderLookup(els.productSearch.value);
+      });
+
+      els.tbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const code = btn.dataset.code;
+        const row = state.rows.find(r => r.codice === code);
+        if (!row) return;
+
+        if (action === 'use') {
+          els.productSearch.value = `${row.codice} — ${row.nome}`;
+          renderLookup(els.productSearch.value);
+          showToast('Selezionato.', 'ok');
+          els.productSearch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          els.productSearch.focus();
+        } else if (action === 'edit') {
+          openModal('edit', row);
+        } else if (action === 'del') {
+          const ok = confirm(`Eliminare "${row.nome}" (${row.codice})?`);
+          if (!ok) return;
+          state.rows = state.rows.filter(r => r.codice !== code);
+          state.selected.delete(code);
+          saveData();
+          renderTable();
+          renderLookup(els.productSearch.value);
+          showToast('Eliminato.', 'ok');
+        }
+      });
+
+      els.btnAdd.addEventListener('click', () => openModal('add'));
+      els.modalClose.addEventListener('click', closeModal);
+      els.modalCancel.addEventListener('click', closeModal);
+      els.modal.addEventListener('click', (e) => {
+        if (e.target === els.modal) closeModal();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (!els.modal.classList.contains('hidden') && e.key === 'Escape') closeModal();
+        if (!els.settingsModal.classList.contains('hidden') && e.key === 'Escape') closeSettings();
+      });
+      els.modalSave.addEventListener('click', upsertFromModal);
+
+      els.btnSettings.addEventListener('click', openSettings);
+      els.settingsClose.addEventListener('click', closeSettings);
+      els.settingsCancel.addEventListener('click', closeSettings);
+      els.settingsModal.addEventListener('click', (e) => {
+        if (e.target === els.settingsModal) closeSettings();
+      });
+      els.settingsSave.addEventListener('click', applySettings);
+
+      els.btnExport.addEventListener('click', () => {
+        const csv = toCSV(applySortIfNeeded(state.rows));
+        download('Simulatore_Prezzi_Farmasi.csv', csv, 'text/csv;charset=utf-8');
+        showToast('CSV scaricato! Controlla la cartella Download.', 'ok');
+      });
+
+      els.btnExportPdf.addEventListener('click', exportSelectedPDF);
+
+      els.fileImport.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          importCSVText(text, { fileName: file.name, importedAt: new Date().toISOString() });
+        } catch (err) {
+          showToast(String(err?.message ?? err), 'error');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      els.btnReset.addEventListener('click', () => {
+        const ok = confirm('Ripristinare i dati demo? Questa azione sovrascrive il listino corrente.');
+        if (!ok) return;
+        state.rows = structuredClone(DEMO_DATA);
+        state.sort = { key: null, dir: 1 };
+        state.filter = '';
+        state.selected.clear();
+        els.tableFilter.value = '';
+        saveData();
+        renderTable();
+        renderLookup(els.productSearch.value);
+        showToast('Dati demo ripristinati.', 'ok');
+      });
+
+      els.btnSortName.addEventListener('click', () => {
+        toggleSort('nome');
+      });
+      els.btnSortCode.addEventListener('click', () => {
+        toggleSort('codice');
+      });
+
+      function toggleSort(key) {
+        if (state.sort.key === key) state.sort.dir *= -1;
+        else state.sort = { key, dir: 1 };
+        renderTable();
+        showToast(`Ordinato per ${key} ${state.sort.dir === 1 ? '↑' : '↓'}.`, 'ok');
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
